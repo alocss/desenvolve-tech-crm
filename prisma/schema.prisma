@@ -1,0 +1,288 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Segment {
+  BARBERSHOP
+  PROFESSIONAL
+  REALTOR
+  OTHER
+}
+
+enum Stage {
+  NEW
+  QUALIFIED
+  CONTACTED
+  REPLIED
+  INTERESTED
+  DEMO_SENT
+  MEETING
+  PROPOSAL
+  WON
+  LOST
+  SEED
+  FOLLOWUP
+}
+
+enum InteractionType {
+  WHATSAPP
+  SCREENSHOT
+  LINK
+  CALL
+  VISIT
+  INSTAGRAM
+  EMAIL
+}
+
+enum ReplyType {
+  NONE
+  AUTOMATIC
+  HUMAN
+}
+
+enum BillingType {
+  ONE_TIME
+  MONTHLY
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  OVERDUE
+}
+
+model Lead {
+  sprintLinks       SprintLead[]
+  briefs            Brief[]
+  id                String        @id @default(cuid())
+  businessName      String
+  decisionMaker     String?
+  segment           Segment       @default(OTHER)
+  category          String?
+  city              String?
+  neighborhood      String?
+  instagramUsername String?
+  instagramUrl      String?
+  followerCount     Int?
+  whatsapp          String?
+  secondaryWhatsapp String?
+  demoUrl           String?
+  phone             String?
+  currentWebsite    String?
+  currentTool       String?
+  hook              String?
+  offer             String?
+  notes             String?       @db.Text
+  stage             Stage         @default(NEW)
+  nextFollowupAt    DateTime?
+  lastInteractionAt DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  signals           String[]      @default([])
+  cadenceId         String?
+  cadence           Cadence?      @relation(fields: [cadenceId], references: [id], onDelete: Restrict)
+  cadenceStep       Int?
+  cadenceNextAt     DateTime?
+  documents         Document[]
+  interactions      Interaction[]
+  client            Client?
+
+  @@index([cadenceNextAt])
+  @@index([stage, createdAt])
+  @@index([segment, stage])
+  @@index([nextFollowupAt])
+}
+
+model Interaction {
+  id         String          @id @default(cuid())
+  leadId     String
+  lead       Lead            @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  type       InteractionType
+  occurredAt DateTime        @default(now())
+  summary    String          @db.Text
+  replyType  ReplyType       @default(NONE)
+  replyText  String?         @db.Text
+  nextAction String?
+  createdAt  DateTime        @default(now())
+
+  @@index([leadId, occurredAt])
+}
+
+model Client {
+  id                String      @id @default(cuid())
+  leadId            String      @unique
+  lead              Lead        @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  service           String
+  amountCents       Int
+  billingType       BillingType
+  startedAt         DateTime
+  nextDueAt         DateTime?
+  subscriptionMonth Int         @default(1)
+  projects          Project[]
+  briefs            Brief[]
+  documents         Document[]
+  payments          Payment[]
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+}
+
+model Payment {
+  id          String        @id @default(cuid())
+  clientId    String
+  client      Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  amountCents Int
+  dueAt       DateTime
+  paidAt      DateTime?
+  status      PaymentStatus @default(PENDING)
+  notes       String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([status, dueAt])
+  @@index([clientId, dueAt])
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  label      String
+  prefix     String    @unique
+  hash       String    @unique
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+}
+
+model Cadence {
+  id    String        @id @default(cuid())
+  name  String
+  steps CadenceStep[]
+  leads Lead[]
+}
+
+model CadenceStep {
+  cadenceId String
+  cadence   Cadence @relation(fields: [cadenceId], references: [id], onDelete: Cascade)
+  day       Int
+  title     String
+  text      String?
+
+  @@id([cadenceId, day])
+}
+
+model Template {
+  intro    String   @default("")
+  controls String[] @default([])
+  niche    String   @default("")
+  id       String   @id @default(cuid())
+  kind     String
+  title    String
+  category String
+  body     String[]
+
+  @@index([kind])
+}
+
+model Document {
+  publicToken String?  @unique
+  details     Json?
+  templateId  String?
+  deadline    String?
+  clauses     String?
+  id          String   @id @default(cuid())
+  leadId      String
+  lead        Lead     @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  clientId    String?
+  client      Client?  @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  title       String
+  customer    String
+  service     String
+  description String
+  conditions  String
+  validity    String
+  amountCents Int
+  body        String
+  createdAt   DateTime @default(now())
+}
+
+model Brief {
+  id          String    @id @default(cuid())
+  clientId    String?
+  client      Client?   @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  leadId      String?
+  lead        Lead?     @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  projectId   String?
+  project     Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  publicToken String?   @unique
+  submittedAt DateTime?
+  intro       String    @default("")
+  controls    String[]  @default([])
+  title       String
+  questions   String[]
+  answers     String[]  @default([])
+}
+
+enum ProjectStatus {
+  TODO
+  ACTIVE
+  WAITING
+  DONE
+}
+
+model Project {
+  briefs   Brief[]
+  id       String        @id @default(cuid())
+  clientId String
+  client   Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  title    String
+  status   ProjectStatus @default(TODO)
+  deadline DateTime?
+}
+
+model Administrator {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  active       Boolean  @default(true)
+  version      Int      @default(1)
+  createdAt    DateTime @default(now())
+}
+
+model Sprint {
+  id        String      @id @default(cuid())
+  start     String
+  niches    String[]
+  archived  Boolean     @default(false)
+  createdAt DateTime    @default(now())
+  days      SprintDay[]
+}
+
+model SprintDay {
+  id          String       @id @default(cuid())
+  sprintId    String
+  sprint      Sprint       @relation(fields: [sprintId], references: [id], onDelete: Cascade)
+  number      Int
+  plan        Json
+  checked     Int[]        @default([])
+  notes       String       @default("")
+  completedAt DateTime?
+  count       Int?
+  enrolled    Int          @default(0)
+  links       SprintLead[]
+
+  @@unique([sprintId, number])
+}
+
+model SprintLead {
+  dayId  String
+  day    SprintDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  leadId String
+  lead   Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@id([dayId, leadId])
+}

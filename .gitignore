@@ -1,0 +1,14 @@
+node_modules
+.next
+.env
+.env.local
+*.log
+coverage
+*.tsbuildinfo
+.npm-cache
+.local-postgres
+.local-pg-secret
+.local-login.txt
+.vercel
+.env.*
+!.env.example

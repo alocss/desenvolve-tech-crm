@@ -1,0 +1,6 @@
+BEGIN;
+ALTER TABLE "Lead" ADD COLUMN "secondaryWhatsapp" TEXT, ADD COLUMN "demoUrl" TEXT;
+ALTER TABLE "Client" DROP CONSTRAINT "Client_leadId_fkey",
+  ADD CONSTRAINT "Client_leadId_fkey" FOREIGN KEY ("leadId") REFERENCES "Lead"("id")
+  ON DELETE RESTRICT ON UPDATE CASCADE;
+COMMIT;
